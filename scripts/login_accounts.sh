@@ -51,13 +51,16 @@ SUMMARY="$WORK/summary.txt"
 : > "$SUMMARY"
 
 for ((i=0;i<N;i++)); do
-  read -r EMAIL PASS CODE KP < <(python3 -c '
+  # Use a non-whitespace delimiter (US, 0x1f): with IFS=whitespace, an empty
+  # auth_code collapses two separators and shifts keychain_passphrase out of place.
+  IFS=$'\037' read -r EMAIL PASS CODE KP < <(python3 -c '
 import json,sys
 a=json.load(open(sys.argv[1]))[int(sys.argv[2])]
 import re
 clean=lambda s: re.sub(r"[\s\x00-\x1f]","",str(a.get(s,"") or ""))
-print(clean("email"), clean("password"), clean("auth_code"), clean("keychain_passphrase"))
+print("\037".join([clean(k) for k in ("email","password","auth_code","keychain_passphrase")]))
 ' "$WORK/accounts.json" "$i")
+  KP="${KP%$'\r'}"
 
   [ -n "$EMAIL" ] && echo "::add-mask::$EMAIL"
   [ -n "$PASS" ]  && echo "::add-mask::$PASS"
